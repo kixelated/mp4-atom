@@ -279,6 +279,7 @@ any! {
                                 Taic,
                                 Fiel,
                             Jpeg,
+                            Png,
                             Hev1, Hvc1,
                                 Hvcc, Lhvc,
                             Mp4a,

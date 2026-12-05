@@ -25,6 +25,7 @@ mod opus;
 mod pasp;
 mod pcm;
 mod plaintext;
+mod png;
 mod spatial;
 mod st3d;
 mod sv3d;
@@ -64,6 +65,7 @@ pub use opus::*;
 pub use pasp::*;
 pub use pcm::*;
 pub use plaintext::*;
+pub use png::*;
 pub use spatial::*;
 pub use st3d::*;
 pub use sv3d::*;
@@ -98,6 +100,9 @@ pub enum Codec {
 
     // Photo - JPEG (QuickTime Motion JPEG)
     Jpeg(Jpeg),
+
+    // PNG (QuickTime)
+    Png(Png),
 
     // HEVC: SPS/PPS/VPS is inline
     Hev1(Hev1),
@@ -190,6 +195,7 @@ impl Codec {
             Self::Avc1(avc1) => &avc1.visual,
             Self::Avc3(avc3) => &avc3.visual,
             Self::Jpeg(jpeg) => &jpeg.visual,
+            Self::Png(png) => &png.visual,
             Self::Hev1(hev1) => &hev1.visual,
             Self::Hvc1(hvc1) => &hvc1.visual,
             Self::Vp08(vp08) => &vp08.visual,
@@ -246,6 +252,7 @@ impl Decode for Codec {
             Any::Avc1(atom) => atom.into(),
             Any::Avc3(atom) => atom.into(),
             Any::Jpeg(atom) => atom.into(),
+            Any::Png(atom) => atom.into(),
             Any::Hev1(atom) => atom.into(),
             Any::Hvc1(atom) => atom.into(),
             Any::Vp08(atom) => atom.into(),
@@ -299,6 +306,7 @@ impl Encode for Codec {
             Self::Avc1(atom) => atom.encode(buf),
             Self::Avc3(atom) => atom.encode(buf),
             Self::Jpeg(atom) => atom.encode(buf),
+            Self::Png(atom) => atom.encode(buf),
             Self::Hev1(atom) => atom.encode(buf),
             Self::Hvc1(atom) => atom.encode(buf),
             Self::Vp08(atom) => atom.encode(buf),
