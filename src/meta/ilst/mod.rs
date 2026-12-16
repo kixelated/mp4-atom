@@ -24,12 +24,15 @@ const MDTA_INDEX_LIMIT: u32 = 0x0100_0000;
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ilst {
-    pub name: Option<Name>,
-    pub year: Option<Year>, // Called day in the spec
-    pub covr: Option<Covr>,
-    pub desc: Option<Desc>,
-    pub ctoo: Option<Tool>,      // 4CC: "©too"
-    pub cprt: Option<Copyright>, // iTunes item, NOT the ISO CopyrightBox
+    // Each item holds every value in file order. Writers normally store an
+    // item once, but some repeat items, and readers such as FFmpeg accept
+    // that, so nothing is dropped.
+    pub name: Vec<Name>,
+    pub year: Vec<Year>, // Called day in the spec
+    pub covr: Vec<Covr>,
+    pub desc: Vec<Desc>,
+    pub ctoo: Vec<Tool>,      // 4CC: "©too"
+    pub cprt: Vec<Copyright>, // iTunes item, NOT the ISO CopyrightBox
 
     /// Apple `mdta`-keyed items, keyed by their 1-based index into the
     /// sibling [`Keys`] box's entries.
@@ -40,12 +43,12 @@ impl Atom for Ilst {
     const KIND: FourCC = FourCC::new(b"ilst");
 
     fn decode_body<B: Buf>(buf: &mut B) -> Result<Self> {
-        let mut name = None;
-        let mut year = None;
-        let mut covr = None;
-        let mut desc = None;
-        let mut ctoo = None;
-        let mut cprt = None;
+        let mut name = vec![];
+        let mut year = vec![];
+        let mut covr = vec![];
+        let mut desc = vec![];
+        let mut ctoo = vec![];
+        let mut cprt = vec![];
         let mut mdta = vec![];
 
         // `ilst` children live in the iTunes metadata namespace, which reuses
@@ -61,12 +64,12 @@ impl Atom for Ilst {
                 break;
             }
             match header.kind {
-                Name::KIND => name.insert_once(Name::decode_atom(&header, buf)?)?,
-                Year::KIND => year.insert_once(Year::decode_atom(&header, buf)?)?,
-                Covr::KIND => covr.insert_once(Covr::decode_atom(&header, buf)?)?,
-                Desc::KIND => desc.insert_once(Desc::decode_atom(&header, buf)?)?,
-                Tool::KIND => ctoo.insert_once(Tool::decode_atom(&header, buf)?)?,
-                Copyright::KIND => cprt.insert_once(Copyright::decode_atom(&header, buf)?)?,
+                Name::KIND => name.push(Name::decode_atom(&header, buf)?),
+                Year::KIND => year.push(Year::decode_atom(&header, buf)?),
+                Covr::KIND => covr.push(Covr::decode_atom(&header, buf)?),
+                Desc::KIND => desc.push(Desc::decode_atom(&header, buf)?),
+                Tool::KIND => ctoo.push(Tool::decode_atom(&header, buf)?),
+                Copyright::KIND => cprt.push(Copyright::decode_atom(&header, buf)?),
                 kind => {
                     let index = u32::from(kind);
 
@@ -129,7 +132,7 @@ mod tests {
     #[test]
     fn test_ilst() {
         let expected = Ilst {
-            year: Year("src_year".to_string()).into(),
+            year: vec![Year("src_year".to_string())],
             ..Default::default()
         };
 
@@ -179,16 +182,101 @@ mod tests {
         assert_eq!(
             decoded,
             Ilst {
-                cprt: Some(Copyright {
+                cprt: vec![Copyright {
                     country_indicator: 0,
                     language_indicator: 0,
                     text: "(c) 2026 Example".into(),
-                }),
+                }],
                 ..Default::default()
             }
         );
 
         // The encoder writes the same long-style `data` layout back.
+        let mut reencoded = Vec::new();
+        decoded.encode(&mut reencoded).unwrap();
+        assert_eq!(reencoded, encoded);
+    }
+
+    // An `ilst` with every known item set to each of `texts`, in order.
+    fn all_items(texts: &[&str]) -> Ilst {
+        let text = |text: &&str| (*text).to_string();
+        Ilst {
+            name: texts.iter().map(|t| Name(text(t))).collect(),
+            year: texts.iter().map(|t| Year(text(t))).collect(),
+            covr: texts.iter().map(|t| Covr(text(t).into_bytes())).collect(),
+            desc: texts
+                .iter()
+                .map(|t| Desc {
+                    country_indicator: 0,
+                    language_indicator: 0,
+                    text: text(t),
+                })
+                .collect(),
+            ctoo: texts
+                .iter()
+                .map(|t| Tool {
+                    country_indicator: 0,
+                    language_indicator: 0,
+                    text: text(t),
+                })
+                .collect(),
+            cprt: texts
+                .iter()
+                .map(|t| Copyright {
+                    country_indicator: 0,
+                    language_indicator: 0,
+                    text: text(t),
+                })
+                .collect(),
+            mdta: vec![],
+        }
+    }
+
+    // Encode an `ilst` holding every known item twice, first with the items
+    // of `all_items(&["first"])`, then with those of `all_items(&["second"])`.
+    fn repeated_items() -> Vec<u8> {
+        let mut body = Vec::new();
+        for text in ["first", "second"] {
+            let mut encoded = Vec::new();
+            all_items(&[text]).encode(&mut encoded).unwrap();
+            body.extend_from_slice(&encoded[8..]);
+        }
+        atom_box(b"ilst", &body)
+    }
+
+    // A single value per item decodes to a one-element list and encodes back
+    // to the same bytes.
+    #[test]
+    fn test_ilst_single_items() {
+        let expected = all_items(&["only"]);
+        let mut encoded = Vec::new();
+        expected.encode(&mut encoded).unwrap();
+
+        let decoded = Ilst::decode(&mut encoded.as_slice()).unwrap();
+        assert_eq!(decoded, expected);
+        assert_eq!(decoded.name, vec![Name("only".into())]);
+    }
+
+    // Some writers repeat items, and players accept such files. Every value
+    // is kept, in file order.
+    #[test]
+    fn test_ilst_repeated_items_keep_all() {
+        let encoded = repeated_items();
+        let decoded = Ilst::decode(&mut encoded.as_slice()).unwrap();
+        assert_eq!(decoded, all_items(&["first", "second"]));
+    }
+
+    // Repeated items encode back in the order they were decoded, so a
+    // decode/encode/decode cycle yields the same values.
+    #[test]
+    fn test_ilst_repeated_items_round_trip() {
+        let expected = all_items(&["first", "second"]);
+        let mut encoded = Vec::new();
+        expected.encode(&mut encoded).unwrap();
+
+        let decoded = Ilst::decode(&mut encoded.as_slice()).unwrap();
+        assert_eq!(decoded, expected);
+
         let mut reencoded = Vec::new();
         decoded.encode(&mut reencoded).unwrap();
         assert_eq!(reencoded, encoded);

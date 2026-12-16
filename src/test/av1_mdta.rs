@@ -226,12 +226,12 @@ fn av1_mdta() {
                         }
                         .into(),
                         Ilst {
-                            name: None,
-                            year: None,
-                            covr: None,
-                            desc: None,
-                            ctoo: None,
-                            cprt: None,
+                            name: vec![],
+                            year: vec![],
+                            covr: vec![],
+                            desc: vec![],
+                            ctoo: vec![],
+                            cprt: vec![],
                             mdta: vec![
                                 (
                                     1,
