@@ -1,7 +1,9 @@
+mod elng;
 mod hdlr;
 mod mdhd;
 mod minf;
 
+pub use elng::*;
 pub use hdlr::*;
 pub use mdhd::*;
 pub use minf::*;
@@ -14,6 +16,7 @@ pub struct Mdia {
     pub mdhd: Mdhd,
     pub hdlr: Hdlr,
     pub minf: Minf,
+    pub elng: Option<Elng>,
 }
 
 impl Atom for Mdia {
@@ -21,7 +24,7 @@ impl Atom for Mdia {
 
     nested! {
         required: [ Mdhd, Hdlr, Minf ],
-        optional: [] ,
+        optional: [ Elng ],
         multiple: [],
     }
 }
