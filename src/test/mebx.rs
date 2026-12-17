@@ -110,6 +110,7 @@ fn mebx() {
                             handler: FourCC::new(b"vide"),
                             name: "vide".into(),
                         },
+                        elng: None,
                         minf: Minf {
                             vmhd: Some(Vmhd {
                                 graphics_mode: 0,
@@ -265,6 +266,7 @@ fn mebx() {
                             handler: FourCC::new(b"meta"),
                             name: "meta".into(),
                         },
+                        elng: None,
                         minf: Minf {
                             nmhd: Some(Nmhd {}),
                             dinf: Dinf {
