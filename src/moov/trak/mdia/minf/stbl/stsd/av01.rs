@@ -148,6 +148,19 @@ impl Atom for Av1c {
     }
 
     fn encode_body<B: BufMut>(&self, buf: &mut B) -> Result<()> {
+        if self.seq_profile > 0b111
+            || self.seq_level_idx_0 > 0b1_1111
+            || self.chroma_sample_position > 0b11
+        {
+            return Err(Error::InvalidSize);
+        }
+
+        let delay_byte = match self.initial_presentation_delay {
+            Some(delay @ 1..=16) => (delay - 1) | 0b0001_0000,
+            Some(_) => return Err(Error::InvalidSize),
+            None => 0b0000_0000,
+        };
+
         0b1000_0001_u8.encode(buf)?;
         ((self.seq_profile << 5) | self.seq_level_idx_0).encode(buf)?;
 
@@ -160,14 +173,91 @@ impl Atom for Av1c {
             | self.chroma_sample_position)
             .encode(buf)?;
 
-        if let Some(initial_presentation_delay) = self.initial_presentation_delay {
-            ((initial_presentation_delay - 1) | 0b0001_0000).encode(buf)?;
-        } else {
-            0b0000_0000_u8.encode(buf)?;
-        }
+        delay_byte.encode(buf)?;
 
         self.config_obus.encode(buf)?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_av1c_encode_rejects_zero_initial_presentation_delay() {
+        let av1c = Av1c {
+            initial_presentation_delay: Some(0),
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        assert!(matches!(
+            av1c.encode_body(&mut buf),
+            Err(Error::InvalidSize)
+        ));
+    }
+
+    #[test]
+    fn test_av1c_encode_rejects_out_of_range_initial_presentation_delay() {
+        let av1c = Av1c {
+            initial_presentation_delay: Some(17),
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        assert!(matches!(
+            av1c.encode_body(&mut buf),
+            Err(Error::InvalidSize)
+        ));
+    }
+
+    #[test]
+    fn test_av1c_encode_rejects_out_of_range_packed_fields() {
+        let cases = [
+            Av1c {
+                seq_profile: 8,
+                ..Default::default()
+            },
+            Av1c {
+                seq_level_idx_0: 32,
+                ..Default::default()
+            },
+            Av1c {
+                chroma_sample_position: 4,
+                ..Default::default()
+            },
+        ];
+
+        for av1c in cases {
+            let mut buf = Vec::new();
+            assert!(
+                matches!(av1c.encode_body(&mut buf), Err(Error::InvalidSize)),
+                "expected InvalidSize for {av1c:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_av1c_encode_valid_boundary_values_roundtrip() {
+        let av1c = Av1c {
+            seq_profile: 7,
+            seq_level_idx_0: 31,
+            chroma_sample_position: 3,
+            initial_presentation_delay: Some(16),
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        av1c.encode_body(&mut buf).unwrap();
+        let decoded = Av1c::decode_body(&mut buf.as_slice()).unwrap();
+        assert_eq!(decoded, av1c);
+
+        let av1c_min = Av1c {
+            initial_presentation_delay: Some(1),
+            ..Default::default()
+        };
+        let mut buf = Vec::new();
+        av1c_min.encode_body(&mut buf).unwrap();
+        let decoded = Av1c::decode_body(&mut buf.as_slice()).unwrap();
+        assert_eq!(decoded, av1c_min);
     }
 }
