@@ -1,12 +1,14 @@
 mod chpl;
 mod cprt;
 mod kind;
+mod quicktime_location;
 mod rtng;
 mod skip;
 
 pub use chpl::*;
 pub use cprt::*;
 pub use kind::*;
+pub use quicktime_location::*;
 pub use rtng::*;
 pub use skip::*;
 
@@ -25,6 +27,8 @@ pub struct Udta {
     pub meta: Option<Meta>,
     /// Zero or more, one per language (3GPP TS 26.244 clause 8).
     pub rtng: Vec<Rtng>,
+    /// Zero or more, one per language, "©xyz" quicktime location, as (ab)used by GoPro and probably other cameras.
+    pub xyz: Vec<QuicktimeLocation>,
 }
 
 impl Atom for Udta {
@@ -36,6 +40,7 @@ impl Atom for Udta {
         let mut kind = Vec::new();
         let mut meta = None;
         let mut rtng = Vec::new();
+        let mut xyz = Vec::new();
 
         // `udta` is a free-form user-data container. QuickTime writes a
         // track-name `name` box here, whose fourcc collides with the iTunes
@@ -62,6 +67,7 @@ impl Atom for Udta {
                 Kind::KIND => kind.push(Kind::decode_atom(&header, buf)?),
                 Meta::KIND => meta.insert_once(Meta::decode_atom(&header, buf)?)?,
                 Rtng::KIND => rtng.push(Rtng::decode_atom(&header, buf)?),
+                QuicktimeLocation::KIND => xyz.push(QuicktimeLocation::decode_atom(&header, buf)?),
                 // `free`/`skip` are padding boxes; drop them.
                 Free::KIND | Skip::KIND => {
                     buf.advance(size);
@@ -82,6 +88,7 @@ impl Atom for Udta {
             kind,
             meta,
             rtng,
+            xyz,
         })
     }
 
@@ -91,12 +98,15 @@ impl Atom for Udta {
         self.meta.encode(buf)?;
         self.kind.encode(buf)?;
         self.rtng.encode(buf)?;
+        self.xyz.encode(buf)?;
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::vec;
+
     use super::*;
 
     #[test]
@@ -107,6 +117,7 @@ mod tests {
             meta: None,
             kind: vec![],
             rtng: vec![],
+            xyz: vec![],
         };
 
         let mut buf = Vec::new();
@@ -141,6 +152,10 @@ mod tests {
                 criteria: b"PG13".into(),
                 language: "eng".into(),
                 rating_info: "test info".into(),
+            }],
+            xyz: vec![QuicktimeLocation {
+                language: "eng".into(),
+                location: "-31.5088+138.5698/".into(),
             }],
         };
 
@@ -299,6 +314,7 @@ mod tests {
                     rating_info: "accord parental".into(),
                 },
             ],
+            xyz: vec![],
         };
 
         let mut buf = Vec::new();
