@@ -263,6 +263,7 @@ any! {
             Cprt,
             Kind,
             Skip,
+            QuicktimeLocation,
         // Trak, // boxed to avoid large size differences between variants
             Tkhd,
             Mdia,
