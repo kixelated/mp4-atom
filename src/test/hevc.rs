@@ -392,16 +392,16 @@ fn hevc() {
                         name: "".into()
                     },
                     items: vec![Ilst {
-                        name: None,
-                        year: None,
-                        covr: None,
-                        desc: None,
-                        ctoo: Some(Tool {
+                        name: vec![],
+                        year: vec![],
+                        covr: vec![],
+                        desc: vec![],
+                        ctoo: vec![Tool {
                             country_indicator: 0,
                             language_indicator: 0,
                             text: "Lavf61.7.100".into()
-                        }),
-                        cprt: None,
+                        }],
+                        cprt: vec![],
                         mdta: vec![]
                     }
                     .into(),],

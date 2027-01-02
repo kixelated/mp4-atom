@@ -344,8 +344,8 @@ mod tests {
 
         // ilst box with some metadata
         let ilst = Ilst {
-            name: Some(Name("Test Song".into())),
-            year: Some(Year("2025".into())),
+            name: vec![Name("Test Song".into())],
+            year: vec![Year("2025".into())],
             ..Default::default()
         };
 
@@ -365,8 +365,8 @@ mod tests {
         // Verify
         assert_eq!(decoded.hdlr.handler, FourCC::new(b"mdir"));
         let decoded_ilst = decoded.get::<Ilst>().expect("ilst not found");
-        assert_eq!(decoded_ilst.name.as_ref().unwrap().0, "Test Song");
-        assert_eq!(decoded_ilst.year.as_ref().unwrap().0, "2025");
+        assert_eq!(decoded_ilst.name[0].0, "Test Song");
+        assert_eq!(decoded_ilst.year[0].0, "2025");
     }
 
     #[test]
