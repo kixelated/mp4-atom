@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0](https://github.com/kixelated/mp4-atom/compare/v0.18.0...v0.19.0) - 2027-01-02
+
+### Added
+
+- implement quicktime ©xyz atom ([#293](https://github.com/kixelated/mp4-atom/pull/293))
+
+### Other
+
+- bump thiserror to 2 ([#289](https://github.com/kixelated/mp4-atom/pull/289))
+- remove quest reference from AGENTS.md ([#287](https://github.com/kixelated/mp4-atom/pull/287))
+
 ## [0.18.0](https://github.com/kixelated/mp4-atom/compare/v0.17.1...v0.18.0) - 2026-12-22
 
 ### Added
